@@ -82,17 +82,17 @@ body {
   background: var(--surface);
   border-radius: var(--border-radius);
   box-shadow: var(--shadow);
-}
-
-.balance-display {
-  font-size: var(--font-size-lg);
-  font-weight: bold;
-  color: var(--secondary);
-}
-
-.game-controls {
-  display: flex;
-  gap: var(--space-sm);
+  
+  & .balance-display {
+    font-size: var(--font-size-lg);
+    font-weight: bold;
+    color: var(--secondary);
+  }
+  
+  & .game-controls {
+    display: flex;
+    gap: var(--space-sm);
+  }
 }
 
 /* Button Base Styles */
@@ -107,26 +107,43 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.5px;
   
+  /* Theme Inheritance */
   background: var(--primary-light);
   color: var(--text);
+  
+  &:active {
+    transform: scale(0.95);
+  }
+  
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
 }
 
-.btn:active {
-  transform: scale(0.95);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
+/* Button Variants */
 .btn-primary {
   background: var(--primary);
+  color: var(--text);
+  
+  &:active:not(:disabled) {
+    background: var(--primary-dark);
+  }
 }
 
 .btn-secondary {
   background: var(--secondary);
   color: #000;
+  
+  &:active:not(:disabled) {
+    background: var(--secondary-dark);
+  }
+}
+
+.btn-danger {
+  background: var(--error);
+  color: var(--text);
 }
 
 /* Game Table Area */
@@ -141,6 +158,11 @@ body {
   gap: var(--space-lg);
   position: relative;
   overflow: hidden;
+  
+  /* Felt texture effect */
+  background-image: 
+    radial-gradient(circle at 25% 25%, var(--primary) 0%, transparent 50%),
+    radial-gradient(circle at 75% 75%, var(--primary-dark) 0%, transparent 50%);
 }
 
 /* Dealer Area */
@@ -150,19 +172,19 @@ body {
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-md);
-}
-
-.dealer-label {
-  font-size: var(--font-size-md);
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-.dealer-cards {
-  display: flex;
-  gap: var(--space-sm);
-  min-height: var(--card-height);
+  
+  & .dealer-label {
+    font-size: var(--font-size-md);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  
+  & .dealer-cards {
+    display: flex;
+    gap: var(--space-sm);
+    min-height: var(--card-height);
+  }
 }
 
 /* Seats Grid */
@@ -186,16 +208,27 @@ body {
   transition: all 0.3s ease;
   position: relative;
   border: 2px solid var(--secondary);
+  
+  /* Default empty seat */
   background: transparent;
-}
-
-.seat.active {
-  background: var(--secondary);
-}
-
-.seat.occupied {
-  background: var(--primary-light);
-  border-color: var(--primary-light);
+  
+  &.active {
+    background: var(--secondary);
+    
+    &::after {
+      content: '';
+      width: calc(var(--seat-size) - 8px);
+      height: calc(var(--seat-size) - 8px);
+      border: 2px solid var(--primary-dark);
+      border-radius: 50%;
+      position: absolute;
+    }
+  }
+  
+  &.occupied {
+    background: var(--primary-light);
+    border-color: var(--primary-light);
+  }
 }
 
 /* Bet Display on Seat */
@@ -212,26 +245,26 @@ body {
   box-shadow: var(--shadow);
 }
 
-/* Player Area */
+/* Cards Area for Each Seat */
 .player-area {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-sm);
-}
-
-.player-cards {
-  display: flex;
-  gap: var(--space-xs);
-  min-height: var(--card-height);
-}
-
-.hand-value {
-  font-size: var(--font-size-sm);
-  color: var(--text-muted);
-  background: rgba(0, 0, 0, 0.5);
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--border-radius);
+  
+  & .player-cards {
+    display: flex;
+    gap: var(--space-xs);
+    min-height: var(--card-height);
+  }
+  
+  & .hand-value {
+    font-size: var(--font-size-sm);
+    color: var(--text-muted);
+    background: rgba(0, 0, 0, 0.5);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--border-radius);
+  }
 }
 
 /* Card Base Styles */
@@ -248,11 +281,42 @@ body {
   color: #000;
   font-weight: bold;
   position: relative;
+  
+  /* Card back */
+  &.face-down {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    border: 2px solid var(--secondary);
+    
+    &::before {
+      content: '♠';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: var(--font-size-xl);
+      color: var(--secondary);
+      opacity: 0.7;
+    }
+  }
+  
+  &.red { color: #ff4444; }
+  &.black { color: #000000; }
 }
 
-.card.face-down {
-  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-  border: 2px solid var(--secondary);
+.card-corner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--font-size-md);
+  line-height: 1;
+  
+  &:last-child {
+    transform: rotate(180deg);
+  }
+}
+
+.card-suit {
+  font-size: var(--font-size-lg);
 }
 
 /* Controls Section */
@@ -288,10 +352,36 @@ body {
   border: 2px solid;
   transition: all 0.2s ease;
   font-size: var(--font-size-sm);
-}
-
-.chip.active {
-  transform: scale(0.9);
+  
+  &:active {
+    transform: scale(0.9);
+  }
+  
+  /* Chip Value Variants */
+  &[data-value="1000"] {
+    background: #ffffff;
+    border-color: #000000;
+  }
+  
+  &[data-value="5000"] {
+    background: #ff4444;
+    border-color: #cc0000;
+  }
+  
+  &[data-value="10000"] {
+    background: #4444ff;
+    border-color: #0000cc;
+  }
+  
+  &[data-value="20000"] {
+    background: #44ff44;
+    border-color: #00cc00;
+  }
+  
+  &[data-value="100000"] {
+    background: #ffff44;
+    border-color: #cccc00;
+  }
 }
 
 /* Action Buttons */
@@ -299,11 +389,11 @@ body {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--space-sm);
-}
-
-.action-buttons .btn {
-  height: var(--button-height);
-  font-size: var(--font-size-sm);
+  
+  & .btn {
+    height: var(--button-height);
+    font-size: var(--font-size-sm);
+  }
 }
 
 /* Message Overlay */
@@ -318,36 +408,36 @@ body {
   align-items: center;
   justify-content: center;
   z-index: 1000;
-}
-
-.message-overlay.active {
-  display: flex;
-}
-
-.message-content {
-  background: var(--surface);
-  padding: var(--space-xl);
-  border-radius: var(--  border-radius-lg);
-  text-align: center;
-  box-shadow: var(--shadow-lg);
-  max-width: 90vw;
-  width: 300px;
-}
-
-.message-title {
-  font-size: var(--font-size-lg);
-  margin-bottom: var(--space-md);
-  color: var(--secondary);
-}
-
-.message-buttons {
-  display: flex;
-  gap: var(--space-md);
-  margin-top: var(--space-lg);
-}
-
-.message-buttons .btn {
-  flex: 1;
+  
+  &.active {
+    display: flex;
+  }
+  
+  & .message-content {
+    background: var(--surface);
+    padding: var(--space-xl);
+    border-radius: var(--border-radius-lg);
+    text-align: center;
+    box-shadow: var(--shadow-lg);
+    max-width: 90vw;
+    width: 300px;
+  }
+  
+  & .message-title {
+    font-size: var(--font-size-lg);
+    margin-bottom: var(--space-md);
+    color: var(--secondary);
+  }
+  
+  & .message-buttons {
+    display: flex;
+    gap: var(--space-md);
+    margin-top: var(--space-lg);
+    
+    & .btn {
+      flex: 1;
+    }
+  }
 }
 
 /* Utility Classes */
@@ -364,11 +454,11 @@ body {
 /* Responsive Adjustments */
 @media (max-width: 480px) {
   :root {
-    --chip-size: 2.5rem; /* Reduced chip size for smaller screens */
-    --seat-size: 2rem; /* Smaller seat size */
-    --card-width: 3.5rem; /* Reduced card width */
-    --card-height: 5.25rem; /* Reduced card height */
-    --button-height: 2.5rem; /* Reduced button height */
+    --chip-size: 2.5rem;
+    --seat-size: 2rem;
+    --card-width: 3.5rem;
+    --card-height: 5.25rem;
+    --button-height: 2.5rem;
   }
   
   .app-container {
@@ -381,16 +471,6 @@ body {
   }
   
   .action-buttons {
-    grid-template-columns: repeat(2, 1fr); /* Two buttons per row on mobile */
-  }
-
-  .player-area {
-    gap: var(--space-xs); /* Reduced gap for player hands */
-  }
-
-  .seat {
-    width: var(--seat-size);
-    height: var(--seat-size);
+    grid-template-columns: repeat(2, 1fr);
   }
 }
-

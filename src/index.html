@@ -6,7 +6,486 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Blackjack</title>
-<style ref="./styles.css"></style>
+<style>
+
+/* CSS Variables & Base Theme */
+:root {
+  /* Colors */
+  --primary: #1a5f1a;
+  --primary-dark: #0f4a0f;
+  --primary-light: #2a7a2a;
+  --secondary: #d4af37;
+  --secondary-dark: #b8941f;
+  --text: #ffffff;
+  --text-muted: #cccccc;
+  --background: #0a2f0a;
+  --surface: #1a4a1a;
+  --error: #ff4444;
+  --success: #44ff44;
+  
+  /* Typography */
+  --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.5rem;
+  
+  /* Spacing */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  
+  /* Borders & Shadows */
+  --border-radius: 0.5rem;
+  --border-radius-lg: 1rem;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.5);
+  
+  /* Sizes */
+  --chip-size: 3rem;
+  --seat-size: 2.5rem;
+  --card-width: 4rem;
+  --card-height: 6rem;
+  --button-height: 2.75rem;
+}
+
+/* Base Reset & Typography */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-family);
+  background: var(--background);
+  color: var(--text);
+  line-height: 1.5;
+  overflow: hidden;
+  height: 100vh;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Layout Containers */
+.app-container {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-md);
+  gap: var(--space-md);
+  background: 
+    radial-gradient(circle at 20% 80%, var(--primary-light) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, var(--primary-dark) 0%, transparent 50%),
+    var(--background);
+}
+
+/* Header Section */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-sm);
+  background: var(--surface);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow);
+  
+  & .balance-display {
+    font-size: var(--font-size-lg);
+    font-weight: bold;
+    color: var(--secondary);
+  }
+  
+  & .game-controls {
+    display: flex;
+    gap: var(--space-sm);
+  }
+}
+
+/* Button Base Styles */
+.btn {
+  padding: var(--space-sm) var(--space-md);
+  border: none;
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  
+  /* Theme Inheritance */
+  background: var(--primary-light);
+  color: var(--text);
+  
+  &:active {
+    transform: scale(0.95);
+  }
+  
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+}
+
+/* Button Variants */
+.btn-primary {
+  background: var(--primary);
+  color: var(--text);
+  
+  &:active:not(:disabled) {
+    background: var(--primary-dark);
+  }
+}
+
+.btn-secondary {
+  background: var(--secondary);
+  color: #000;
+  
+  &:active:not(:disabled) {
+    background: var(--secondary-dark);
+  }
+}
+
+.btn-danger {
+  background: var(--error);
+  color: var(--text);
+}
+
+/* Game Table Area */
+.game-table {
+  flex: 1;
+  background: var(--surface);
+  border-radius: var(--border-radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  position: relative;
+  overflow: hidden;
+  
+  /* Felt texture effect */
+  background-image: 
+    radial-gradient(circle at 25% 25%, var(--primary) 0%, transparent 50%),
+    radial-gradient(circle at 75% 75%, var(--primary-dark) 0%, transparent 50%);
+}
+
+/* Dealer Area */
+.dealer-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  
+  & .dealer-label {
+    font-size: var(--font-size-md);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  
+  & .dealer-cards {
+    display: flex;
+    gap: var(--space-sm);
+    min-height: var(--card-height);
+  }
+}
+
+/* Seats Grid */
+.seats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--seat-size), 1fr));
+  gap: var(--space-md);
+  justify-items: center;
+  padding: var(--space-md);
+}
+
+/* Seat Base Styles */
+.seat {
+  width: var(--seat-size);
+  height: var(--seat-size);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  border: 2px solid var(--secondary);
+  
+  /* Default empty seat */
+  background: transparent;
+  
+  &.active {
+    background: var(--secondary);
+    
+    &::after {
+      content: '';
+      width: calc(var(--seat-size) - 8px);
+      height: calc(var(--seat-size) - 8px);
+      border: 2px solid var(--primary-dark);
+      border-radius: 50%;
+      position: absolute;
+    }
+  }
+  
+  &.occupied {
+    background: var(--primary-light);
+    border-color: var(--primary-light);
+  }
+}
+
+/* Bet Display on Seat */
+.seat-bet {
+  position: absolute;
+  top: -0.75rem;
+  background: var(--secondary);
+  color: #000;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--border-radius);
+  font-size: var(--font-size-xs);
+  font-weight: bold;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+}
+
+/* Cards Area for Each Seat */
+.player-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  
+  & .player-cards {
+    display: flex;
+    gap: var(--space-xs);
+    min-height: var(--card-height);
+  }
+  
+  & .hand-value {
+    font-size: var(--font-size-sm);
+    color: var(--text-muted);
+    background: rgba(0, 0, 0, 0.5);
+    padding: var(--space-xs) var(--space-sm);
+    border-radius: var(--border-radius);
+  }
+}
+
+/* Card Base Styles */
+.card {
+  width: var(--card-width);
+  height: var(--card-height);
+  background: white;
+  border-radius: calc(var(--border-radius) * 0.75);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--space-sm);
+  box-shadow: var(--shadow);
+  color: #000;
+  font-weight: bold;
+  position: relative;
+  
+  /* Card back */
+  &.face-down {
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+    border: 2px solid var(--secondary);
+    
+    &::before {
+      content: '♠';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: var(--font-size-xl);
+      color: var(--secondary);
+      opacity: 0.7;
+    }
+  }
+  
+  &.red { color: #ff4444; }
+  &.black { color: #000000; }
+}
+
+.card-corner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--font-size-md);
+  line-height: 1;
+  
+  &:last-child {
+    transform: rotate(180deg);
+  }
+}
+
+.card-suit {
+  font-size: var(--font-size-lg);
+}
+
+/* Controls Section */
+.controls-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+/* Chips Container */
+.chips-container {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  background: var(--surface);
+  border-radius: var(--border-radius);
+  box-shadow: var(--shadow);
+}
+
+/* Chip Base Styles */
+.chip {
+  width: var(--chip-size);
+  height: var(--chip-size);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  color: #000;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  border: 2px solid;
+  transition: all 0.2s ease;
+  font-size: var(--font-size-sm);
+  
+  &:active {
+    transform: scale(0.9);
+  }
+  
+  /* Chip Value Variants */
+  &[data-value="1000"] {
+    background: #ffffff;
+    border-color: #000000;
+  }
+  
+  &[data-value="5000"] {
+    background: #ff4444;
+    border-color: #cc0000;
+  }
+  
+  &[data-value="10000"] {
+    background: #4444ff;
+    border-color: #0000cc;
+  }
+  
+  &[data-value="20000"] {
+    background: #44ff44;
+    border-color: #00cc00;
+  }
+  
+  &[data-value="100000"] {
+    background: #ffff44;
+    border-color: #cccc00;
+  }
+}
+
+/* Action Buttons */
+.action-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-sm);
+  
+  & .btn {
+    height: var(--button-height);
+    font-size: var(--font-size-sm);
+  }
+}
+
+/* Message Overlay */
+.message-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.8);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  
+  &.active {
+    display: flex;
+  }
+  
+  & .message-content {
+    background: var(--surface);
+    padding: var(--space-xl);
+    border-radius: var(--border-radius-lg);
+    text-align: center;
+    box-shadow: var(--shadow-lg);
+    max-width: 90vw;
+    width: 300px;
+  }
+  
+  & .message-title {
+    font-size: var(--font-size-lg);
+    margin-bottom: var(--space-md);
+    color: var(--secondary);
+  }
+  
+  & .message-buttons {
+    display: flex;
+    gap: var(--space-md);
+    margin-top: var(--space-lg);
+    
+    & .btn {
+      flex: 1;
+    }
+  }
+}
+
+/* Utility Classes */
+.text-center { text-align: center; }
+.hidden { display: none !important; }
+.visible { display: block; }
+.flex { display: flex; }
+.flex-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Responsive Adjustments */
+@media (max-width: 480px) {
+  :root {
+    --chip-size: 2.5rem;
+    --seat-size: 2rem;
+    --card-width: 3.5rem;
+    --card-height: 5.25rem;
+    --button-height: 2.5rem;
+  }
+  
+  .app-container {
+    padding: var(--space-sm);
+    gap: var(--space-sm);
+  }
+  
+  .chips-container {
+    gap: var(--space-sm);
+  }
+  
+  .action-buttons {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+</style>
     
 </head>
 <body>
@@ -123,12 +602,14 @@
     'use strict';
 
     const BlackjackApp = {
+        
+        Num_of_Seats:5,
         Deck: class {
             constructor(decks = 6) {
                 this.decks = decks;
                 this.cards = [];
                 this.discarded = [];
-                this.shuffle();
+                this.shuffle();                
             }
 
             shuffle() {
@@ -226,6 +707,7 @@
                 this.isActive = false;
                 this.hands = [new BlackjackApp.Hand()];
                 this.currentHandIndex = 0;
+                this.num_of_seats=5;                
             }
 
             getCurrentHand() {
@@ -349,8 +831,8 @@
         }
 
         initializeSeats() {
-            // Create 7 seats as empty circles
-            for (let i = 0; i < 5; i++) {
+            // Create App # of seats as empty circles            
+            for (let i = 0; i < BlackjackApp.Num_of_Seats; i++) {
                 const seatElement = document.createElement('div');
                 seatElement.className = 'seat';
                 seatElement.dataset.seatId = i;
@@ -641,7 +1123,7 @@
             
             this.deck = new BlackjackApp.Deck();
             this.dealer = new BlackjackApp.Dealer();
-            this.seats = Array.from({ length: 5 }, (_, i) => new BlackjackApp.Seat(i));  // this shouldn't be like this one truth
+            this.seats = Array.from({ length: BlackjackApp.Num_of_Seats }, (_, i) => new BlackjackApp.Seat(i));  // this shouldn't be like this one truth
             
             this.currentSeatIndex = null;
             this.gameState = 'betting'; // betting, dealing, player-turn, dealer-turn, resolving
@@ -823,24 +1305,22 @@
         }
 
         playerHit() {
-            const currentSeat = this.seats[this.currentSeatIndex];
-            const currentHand = currentSeat.getCurrentHand();
-            
-            //replacing with function
-            //currentHand.addCard(this.deck.drawCard());
-            //this.renderPlayerCard(currentSeat, currentHand.cards[currentHand.cards.length - 1]);
-            
-            this.playerHandGetCard(currentSeat, currentHand);
-
+            //add card to hand retrieving the hand 
+            const currentHand=this.playerHandAddCard();
+            //test hand for bust
             if (currentHand.isBust()) {
                 currentHand.isFinished = true;
                 this.nextPlayerAction();
             }
         }
 
-        playerHandGetCard(currentseat, currenthand){
-            currenthand.addCard(this.deck.drawCard());
-            this.renderPlayerCard(currentseat, currentHand.cards[currentHand.cards.length-1]);
+        playerHandAddCard(){//returns current hand
+            const currentSeat = this.seats[this.currentSeatIndex];
+            const currentHand = currentSeat.getCurrentHand();
+
+            currentHand.addCard(this.deck.drawCard());
+            this.renderPlayerCard(currentSeat, currentHand.cards[currentHand.cards.length-1]);
+            return currentHand;
         }
 
         playerStand() {
@@ -850,23 +1330,23 @@
         }
 
         playerDouble() {
-            if (this.betManager.doubleBet(this.seats[this.currentSeatIndex])) {
-                const currentSeat = this.seats[this.currentSeatIndex];
-                const currentHand = currentSeat.getCurrentHand();
-                
-                currentHand.addCard(this.deck.drawCard());
-                this.renderPlayerCard(currentSeat, currentHand.cards[currentHand.cards.length - 1]);
-                currentHand.isFinished = true;
-                
-                this.nextPlayerAction();
+            if (!this.betManager.doubleBet(this.seats[this.currentSeatIndex])) {
+                console.log("failed to double due to bet size");
+                return
             }
+            const currentHand=this.playerHandAddCard();
+            currentHand.isFinished = true;
+            
+            this.nextPlayerAction();
+            
         }
 
         playerSplit() {
-            if (this.betManager.splitHand(this.seats[this.currentSeatIndex])) {
-                // After split, player continues with first hand
-                this.activateCurrentSeat();
+            if (!this.betManager.splitHand(this.seats[this.currentSeatIndex])) {
+                return;                
             }
+            // when split, player continues with first hand
+                this.activateCurrentSeat();
         }
 
         renderPlayerCard(seat, card) {
