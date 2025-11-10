@@ -1,0 +1,995 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Blackjack</title>
+<style ref="./styles.css"></style>
+    
+</head>
+<body>
+<script>
+    (function() {
+  // Helper function to create an element with specified properties
+  function createFullElement(tag, className, id, textContent = '') {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (id) element.id = id;
+    if (textContent) element.textContent = textContent;
+    return element;
+  }
+
+  // Helper function to append multiple children to a parent
+  function appendChildren(parent, ...children) {
+    children.forEach(child => {
+      parent.appendChild(child);
+    });
+  }
+
+  // Create the main app container
+  const appContainer = createFullElement('div', 'app-container');
+
+  // Header Section
+  const header = createFullElement('header', 'header');
+
+  // Balance display
+  const balanceDisplay = createFullElement('div', 'balance-display', null, 'Balance: $');
+  const balanceSpan = createFullElement('span', null, 'balance', '50,000');
+  balanceDisplay.appendChild(balanceSpan);
+
+  // Game controls
+  const gameControls = createFullElement('div', 'game-controls');
+  const shuffleBtn = createFullElement('button', 'btn btn-secondary', 'shuffle-btn', 'Shuffle');
+  const dealBtn = createFullElement('button', 'btn btn-primary', 'deal-btn', 'Deal');
+  dealBtn.disabled = true;
+
+  appendChildren(gameControls, shuffleBtn, dealBtn);
+  appendChildren(header, balanceDisplay, gameControls);
+  appContainer.appendChild(header);
+
+  // Main Game Table
+  const gameTable = createFullElement('main', 'game-table');
+
+  // Dealer Area
+  const dealerArea = createFullElement('section', 'dealer-area');
+  const dealerLabel = createFullElement('div', 'dealer-label', null, 'Dealer');
+  const dealerCards = createFullElement('div', 'dealer-cards', 'dealer-cards');
+  const dealerValue = createFullElement('div', 'hand-value', 'dealer-value');
+
+  appendChildren(dealerArea, dealerLabel, dealerCards, dealerValue);
+  gameTable.appendChild(dealerArea);
+
+  // Player Seats Grid
+  const seatsContainer = createFullElement('section', 'seats-grid', 'seats-container');
+  gameTable.appendChild(seatsContainer);
+
+  // Player Hands Area
+  const playerHands = createFullElement('section', 'player-hands', 'player-hands');
+  gameTable.appendChild(playerHands);
+
+  // Controls Section
+  const controlsSection = createFullElement('section', 'controls-section');
+
+  // Chips Container
+  const chipsContainer = createFullElement('div', 'chips-container', 'chips-container');
+  const chipValues = [1000, 5000, 10000, 20000, 100000];
+  chipValues.forEach(value => {
+    const chip = createFullElement('div', 'chip', null, `${value / 1000}K`);
+    chip.dataset.value = value;
+    chipsContainer.appendChild(chip);
+  });
+
+  appendChildren(controlsSection, chipsContainer);
+
+  // Action Buttons
+  const actionButtons = createFullElement('div', 'action-buttons', 'action-buttons');
+  const actions = ['Stand', 'Hit', 'Double', 'Split'];
+  actions.forEach(action => {
+    const button = createFullElement('button', 'btn btn-primary', null, action);
+    button.dataset.action = action.toLowerCase();
+    actionButtons.appendChild(button);
+  });
+
+  appendChildren(controlsSection, actionButtons);
+  gameTable.appendChild(controlsSection);
+  appContainer.appendChild(gameTable);
+
+  // Message Overlay
+  const messageOverlay = createFullElement('div', 'message-overlay', 'message-overlay');
+  const messageContent = createFullElement('div', 'message-content');
+  const messageTitle = createFullElement('div', 'message-title', 'message-title', 'Insufficient Funds');
+  const messageText = createFullElement('div', 'message-text', 'message-text', 'Would you like to add $12,500 to your balance?');
+
+  const messageButtons = createFullElement('div', 'message-buttons');
+  const cancelButton = createFullElement('button', 'btn btn-secondary', 'message-cancel', 'Cancel');
+  const confirmButton = createFullElement('button', 'btn btn-primary', 'message-confirm', 'Add Funds');
+
+  appendChildren(messageButtons, cancelButton, confirmButton);
+  appendChildren(messageContent, messageTitle, messageText, messageButtons);
+  messageOverlay.appendChild(messageContent);
+  appContainer.appendChild(messageOverlay);
+
+  // Append
+// Append the app container to the body
+  document.body.appendChild(appContainer);
+})();
+</script>
+
+<script>
+// JavaScript Blackjack IIFE Independent Data Classes
+(function(global) {
+    'use strict';
+
+    const BlackjackApp = {
+        Deck: class {
+            constructor(decks = 6) {
+                this.decks = decks;
+                this.cards = [];
+                this.discarded = [];
+                this.shuffle();
+            }
+
+            shuffle() {
+                this.cards = [];
+                const suits = ['hearts', 'diamonds', 'clubs', 'spades'];
+                const values = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+                
+                for (let i = 0; i < this.decks; i++) {
+                    suits.forEach(suit => {
+                        values.forEach(value => {
+                            this.cards.push({ suit, value });
+                        });
+                    });
+                }
+
+                // Fisher-Yates shuffle
+                for (let i = this.cards.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
+                }
+            }
+
+            drawCard() {
+                if (this.cards.length === 0) {
+                    this.shuffle();
+                }
+                return this.cards.pop();
+            }
+
+            shouldReshuffle() {
+                return this.cards.length < (this.decks * 52 * 0.25);
+            }
+        },
+
+        Hand: class {
+            constructor(bet = 0) {
+                this.cards = [];
+                this.bet = bet;
+                this.isFinished = false;
+            }
+
+            addCard(card) {
+                this.cards.push(card);
+            }
+
+            getValue() {
+                let value = 0;
+                let aces = 0;
+
+                this.cards.forEach(card => {
+                    if (card.value === 'A') {
+                        aces++;
+                        value += 11;
+                    } else if (['K', 'Q', 'J'].includes(card.value)) {
+                        value += 10;
+                    } else {
+                        value += parseInt(card.value);
+                    }
+                });
+
+                while (value > 21 && aces > 0) {
+                    value -= 10;
+                    aces--;
+                }
+
+                return value;
+            }
+
+            isBust() {
+                return this.getValue() > 21;
+            }
+
+            isBlackjack() {
+                return this.cards.length === 2 && this.getValue() === 21;
+            }
+
+            isPair() {
+                if (this.cards.length !== 2) return false;
+                const values = this.cards.map(card => card.value);
+                return values[0] === values[1];
+            }
+
+            canSplit() {
+                return this.isPair() && !this.isFinished;
+            }
+
+            canDouble() {
+                return this.cards.length === 2 && !this.isFinished;
+            }
+        },
+
+        Seat: class {
+            constructor(id) {
+                this.id = id;
+                this.isActive = false;
+                this.hands = [new BlackjackApp.Hand()];
+                this.currentHandIndex = 0;
+            }
+
+            getCurrentHand() {
+                return this.hands[this.currentHandIndex];
+            }
+
+            addHand() {
+                this.hands.push(new BlackjackApp.Hand());
+                this.currentHandIndex = this.hands.length - 1;
+            }
+
+            nextHand() {
+                if (this.currentHandIndex < this.hands.length - 1) {
+                    this.currentHandIndex++;
+                    return true;
+                }
+                return false;
+            }
+
+            reset() {
+                this.hands = [new BlackjackApp.Hand()];
+                this.currentHandIndex = 0;
+                this.isActive = false;
+            }
+        },
+
+        Player: class {
+            constructor(initialBalance = 50000) {
+                this.balance = initialBalance;
+            }
+
+            canPlaceBet(amount) {
+                if (amount <= this.balance) {
+                    return { success: true };
+                } else if (amount <= this.balance + 12500) {
+                    return { success: false, canReup: true };
+                } else {
+                    return { success: false, canReup: false };
+                }
+            }
+
+            placeBet(amount) {
+                if (this.balance >= amount) {
+                    this.balance -= amount;
+                    return true;
+                }
+                return false;
+            }
+
+            reup() {
+                this.balance += 12500;
+            }
+
+            win(amount) {
+                this.balance += amount;
+            }
+        },
+
+        Dealer: class {
+            constructor() {
+                this.hand = new BlackjackApp.Hand();
+            }
+
+            addCard(card) {
+                this.hand.addCard(card);
+            }
+
+            getValue() {
+                return this.hand.getValue();
+            }
+
+            shouldHit() {
+                return this.getValue() < 17;
+            }
+
+            isBust() {
+                return this.hand.isBust();
+            }
+
+            hasBlackjack() {
+                return this.hand.isBlackjack();
+            }
+
+            reset() {
+                this.hand = new BlackjackApp.Hand();
+            }
+        }
+    };
+
+    global.BlackjackApp = BlackjackApp;
+})(window);
+</script>
+
+<script>
+// JavaScript Blackjack IIFE Independent UI Classes
+(function(global) {
+    'use strict';
+
+    const UIManager = class {
+        constructor() {
+            this.selectedSeat = null;
+            this.elements = {
+                balance: document.getElementById('balance'),
+                dealBtn: document.getElementById('deal-btn'),
+                shuffleBtn: document.getElementById('shuffle-btn'),
+                seatsContainer: document.getElementById('seats-container'),
+                dealerCards: document.getElementById('dealer-cards'),
+                dealerValue: document.getElementById('dealer-value'),
+                playerHands: document.getElementById('player-hands'),
+                chipsContainer: document.getElementById('chips-container'),
+                actionButtons: document.getElementById('action-buttons'),
+                messageOverlay: document.getElementById('message-overlay'),
+                messageTitle: document.getElementById('message-title'),
+                messageText: document.getElementById('message-text'),
+                messageCancel: document.getElementById('message-cancel'),
+                messageConfirm: document.getElementById('message-confirm')
+            };
+
+            this.initializeSeats();
+            this.bindEvents();
+        }
+
+        initializeSeats() {
+            // Create 7 seats as empty circles
+            for (let i = 0; i < 5; i++) {
+                const seatElement = document.createElement('div');
+                seatElement.className = 'seat';
+                seatElement.dataset.seatId = i;
+                seatElement.innerHTML = `
+                    <div class="seat-bet" style="display: none;"></div>
+                `;
+                this.elements.seatsContainer.appendChild(seatElement);
+            }
+        }
+
+        bindEvents() {
+            // Seat selection
+            this.elements.seatsContainer.addEventListener('click', (e) => {
+                const seatElement = e.target.closest('.seat');
+                if (seatElement) {
+                    this.onSeatSelect(parseInt(seatElement.dataset.seatId));
+                }
+            });
+
+            // Chip buttons
+            this.elements.chipsContainer.addEventListener('click', (e) => {
+                const chip = e.target.closest('.chip');
+                if (chip) {
+                    this.onChipClick(parseInt(chip.dataset.value));
+                }
+            });
+
+            // Action buttons
+            this.elements.actionButtons.addEventListener('click', (e) => {
+                const button = e.target.closest('[data-action]');
+                if (button) {
+                    this.onActionClick(button.dataset.action);
+                }
+            });
+
+            // Game control buttons
+            this.elements.dealBtn.addEventListener('click', () => this.onDealClick());
+            this.elements.shuffleBtn.addEventListener('click', () => this.onShuffleClick());
+
+            // Message overlay buttons
+            this.elements.messageCancel.addEventListener('click', () => this.onMessageCancel());
+            this.elements.messageConfirm.addEventListener('click', () => this.onMessageConfirm());
+        }
+
+        onSeatSelect(seatId) { /* To be implemented by scaffold */ }
+        onChipClick(chipValue) { /* To be implemented by scaffold */ }
+        onActionClick(action) { /* To be implemented by scaffold */ }
+        onDealClick() { /* To be implemented by scaffold */ }
+        onShuffleClick() { /* To be implemented by scaffold */ }
+        onMessageCancel() { /* To be implemented by scaffold */ }
+        onMessageConfirm() { /* To be implemented by scaffold */ }
+
+        updateBalance(balance) {
+            this.elements.balance.textContent = balance.toLocaleString();
+        }
+
+        updateSeat(seatId, isActive, betAmount) {
+            const seatElement = this.elements.seatsContainer.querySelector(`[data-seat-id="${seatId}"]`);
+            const betElement = seatElement.querySelector('.seat-bet');
+            
+            seatElement.classList.toggle('active', isActive);
+            seatElement.classList.toggle('occupied', betAmount > 0);
+            
+            if (betAmount > 0) {
+                betElement.style.display = 'block';
+                betElement.textContent = `$${betAmount.toLocaleString()}`;
+            } else {
+                betElement.style.display = 'none';
+            }
+        }
+
+        showMessage(title, text, showConfirm = true) {
+            this.elements.messageTitle.textContent = title;
+            this.elements.messageText.textContent = text;
+            this.elements.messageConfirm.style.display = showConfirm ? 'block' : 'none';
+            this.elements.messageOverlay.classList.add('active');
+        }
+
+        hideMessage() {
+            this.elements.messageOverlay.classList.remove('active');
+        }
+
+        enableActions(actions = []) {
+            const allButtons = this.elements.actionButtons.querySelectorAll('[data-action]');
+            allButtons.forEach(btn => btn.disabled = true);
+            
+            actions.forEach(action => {
+                const button = this.elements.actionButtons.querySelector(`[data-action="${action}"]`);
+                if (button) button.disabled = false;
+            });
+        }
+
+        renderCard(container, card, isFaceDown = false) {
+            const cardElement = document.createElement('div');
+            cardElement.className = `card ${isFaceDown ? 'face-down' : ''}`;
+            
+            if (!isFaceDown) {
+                const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
+                cardElement.classList.add(isRed ? 'red' : 'black');
+                
+                cardElement.innerHTML = `
+                    <div class="card-corner">
+                        <div class="card-value">${card.value}</div>
+                        <div class="card-suit">${this.getSuitSymbol(card.suit)}</div>
+                    </div>
+                    <div class="card-corner">
+                        <div class="card-value">${card.value}</div>
+                        <div class="card-suit">${this.getSuitSymbol(card.suit)}</div>
+                    </div>
+                `;
+            }
+            
+            container.appendChild(cardElement);
+            return cardElement;
+        }
+
+        getSuitSymbol(suit) {
+            const symbols = {
+                'hearts': '♥',
+                'diamonds': '♦',
+                'clubs': '♣',
+                'spades': '♠'
+            };
+            return symbols[suit] || '';
+        }
+
+        clearCards() {
+            this.elements.dealerCards.innerHTML = '';
+            this.elements.playerHands.innerHTML = '';
+        }
+    };
+
+    const EventManager = class {
+        constructor() {
+            this.events = {};
+        }
+
+        on(event, callback) {
+            if (!this.events[event]) {
+                this.events[event] = [];
+            }
+            this.events[event].push(callback);
+        }
+
+        emit(event, data) {
+            if (this.events[event]) {
+                this.events[event].forEach(callback => callback(data));
+            }
+        }
+
+        off(event, callback) {
+            if (this.events[event]) {
+                this.events[event] = this.events[event].filter(cb => cb !== callback);
+            }
+        }
+    };
+
+    global.UIManager = UIManager;
+    global.EventManager = EventManager;
+})(window);
+</script>
+
+<script>
+// JavaScript Dependent Scaffold Wrapper Parent Classes
+(function(global) {
+    'use strict';
+
+    const BetManager = class {
+        constructor(player, eventManager) {
+            this.player = player;
+            this.eventManager = eventManager;
+            this.pendingAction = null;
+        }
+
+        placeBet(seat, chipValue) {
+            const totalBet = seat.getCurrentHand().bet + chipValue;
+            const check = this.player.canPlaceBet(totalBet);
+
+            if (!check.success) {
+                if (check.canReup) {
+                    this.pendingAction = { type: 'placeBet', seat, chipValue, required: totalBet };
+                    this.eventManager.emit('reup-offered', {
+                        required: chipValue,
+                        currentBalance: this.player.balance
+                    });
+                    return false;
+                } else {
+                    this.eventManager.emit('bet-failed', 'Insufficient funds');
+                    return false;
+                }
+            }
+
+            if (this.player.placeBet(chipValue)) {
+                seat.getCurrentHand().bet += chipValue;
+                this.eventManager.emit('bet-placed', { seat, chipValue, newBet: seat.getCurrentHand().bet });
+                return true;
+            }
+            return false;
+        }
+
+        processReup() {
+            if (this.pendingAction) {
+                this.player.reup();
+                this.eventManager.emit('balance-updated', this.player.balance);
+
+                // Retry the pending action
+                switch (this.pendingAction.type) {
+                    case 'placeBet':
+                        this.placeBet(this.pendingAction.seat, this.pendingAction.chipValue);
+                        break;
+                    case 'double':
+                        this.doubleBet(this.pendingAction.seat);
+                        break;
+                    case 'split':
+                        this.splitHand(this.pendingAction.seat);
+                        break;
+                }
+                this.pendingAction = null;
+            }
+        }
+
+        doubleBet(seat) {
+            const hand = seat.getCurrentHand();
+            const check = this.player.canPlaceBet(hand.bet);
+
+            if (!check.success) {
+                if (check.canReup) {
+                    this.pendingAction = { type: 'double', seat };
+                    this.eventManager.emit('reup-offered', {
+                        required: hand.bet,
+                        currentBalance: this.player.balance
+                    });
+                    return false;
+                } else {
+                    this.eventManager.emit('action-failed', 'Insufficient funds to double');
+                    return false;
+                }
+            }
+
+            if (this.player.placeBet(hand.bet)) {
+                hand.bet *= 2;
+                this.eventManager.emit('hand-doubled', { seat, newBet: hand.bet });
+                return true;
+            }
+            return false;
+        }
+
+        splitHand(seat) {
+            const currentHand = seat.getCurrentHand();
+            const check = this.player.canPlaceBet(currentHand.bet);
+             //player does not have a balance equal to the currentHand.bet... but since it doesn't remove the value we need to fix that too
+            if (!check.success) {
+                if (!check.canReup) {
+                    this.eventManager.emit('action-failed', 'Insufficient funds to split');
+                    return false;
+                }
+
+                //basically should offer reup...
+                this.pendingAction = { type: 'split', seat };
+                    this.eventManager.emit('reup-offered', {
+                        required: currentHand.bet,
+                        currentBalance: this.player.balance
+                    });
+                    //return false;    
+               
+            }
+
+            if (this.player.placeBet(currentHand.bet)) {
+                //add new hand with current hand bet..
+                const newHand = new BlackjackApp.Hand(currentHand.bet);
+                const movedCard = currentHand.cards.pop();
+                newHand.addCard(movedCard);
+                
+                seat.hands.push(newHand);
+                //this is dumb should be handled by scaffold
+                this.eventManager.emit('hand-split', { seat, newHandIndex: seat.hands.length - 1 });
+                return true;
+            }
+            return false;
+        }
+    };
+
+    const Game = class {
+        constructor() {
+            this.eventManager = new EventManager();
+            this.uiManager = new UIManager();
+            this.betManager = new BetManager(new BlackjackApp.Player(), this.eventManager);
+            
+            this.deck = new BlackjackApp.Deck();
+            this.dealer = new BlackjackApp.Dealer();
+            this.seats = Array.from({ length: 5 }, (_, i) => new BlackjackApp.Seat(i));  // this shouldn't be like this one truth
+            
+            this.currentSeatIndex = null;
+            this.gameState = 'betting'; // betting, dealing, player-turn, dealer-turn, resolving
+            
+            this.bindEvents();
+            this.initializeUI();
+        }
+
+        bindEvents() {
+            // UI Events
+            this.uiManager.onSeatSelect = (seatId) => this.handleSeatSelect(seatId);
+            this.uiManager.onChipClick = (chipValue) => this.handleChipClick(chipValue);
+            this.uiManager.onActionClick = (action) => this.handleActionClick(action);
+            this.uiManager.onDealClick = () => this.handleDeal();
+            this.uiManager.onShuffleClick = () => this.handleShuffle();
+            this.uiManager.onMessageCancel = () => this.handleMessageCancel();
+            this.uiManager.onMessageConfirm = () => this.handleMessageConfirm();
+
+            // Game Events
+            this.eventManager.on('bet-placed', (data) => this.handleBetPlaced(data));
+            this.eventManager.on('reup-offered', (data) => this.handleReupOffered(data));
+            this.eventManager.on('balance-updated', (balance) => this.uiManager.updateBalance(balance));
+        }
+
+        initializeUI() {
+            this.uiManager.updateBalance(this.betManager.player.balance);
+            this.seats.forEach((seat, index) => {
+                this.uiManager.updateSeat(index, false, 0);
+            });
+        }
+
+        handleSeatSelect(seatId) {
+            if (this.gameState !== 'betting') return;
+            
+            this.seats.forEach((seat, index) => {
+                seat.isActive = (index === seatId);
+                this.uiManager.updateSeat(index, seat.isActive, seat.getCurrentHand().bet);
+            });
+        }
+
+        handleChipClick(chipValue) {
+            if (this.gameState !== 'betting') return;
+            
+            const activeSeat = this.seats.find(seat => seat.isActive);
+            if (!activeSeat) return;
+
+            this.betManager.placeBet(activeSeat, chipValue);
+        }
+
+        handleBetPlaced(data) {
+            this.uiManager.updateSeat(data.seat.id, true, data.newBet);
+            this.updateDealButton();
+        }
+
+        handleReupOffered(data) {
+            this.uiManager.showMessage(
+                'Insufficient Funds',
+                `Add $12,500 to your balance?`,
+                true
+            );
+        }
+
+        handleMessageCancel() {
+            this.uiManager.hideMessage();
+            this.betManager.pendingAction = null;
+        }
+
+        handleMessageConfirm() {
+            this.uiManager.hideMessage();
+            this.betManager.processReup();
+        }
+
+        updateDealButton() {
+            const hasBets = this.seats.some(seat => seat.getCurrentHand().bet > 0);
+            this.uiManager.elements.dealBtn.disabled = !hasBets;
+        }
+
+        handleDeal() {
+            if (this.gameState !== 'betting') return;
+            
+            this.gameState = 'dealing';
+            this.uiManager.elements.dealBtn.disabled = true;
+            this.dealCards();
+        }
+
+        handleShuffle() {
+            this.deck.shuffle();
+            // Visual feedback for shuffle
+        }
+
+        handleActionClick(action) {
+            if (this.gameState !== 'player-turn') return;
+            
+            const currentSeat = this.seats[this.currentSeatIndex];
+            const currentHand = currentSeat.getCurrentHand();
+
+            switch (action) {
+                case 'hit':
+                    this.playerHit();
+                    break;
+                case 'stand':
+                    this.playerStand();
+                    break;
+                case 'double':
+                    if (currentHand.canDouble()) {
+                        this.playerDouble();
+                    }
+                    break;
+                case 'split':
+                    if (currentHand.canSplit()) {
+                        this.playerSplit();
+                    }
+                    break;
+            }
+        }
+
+        dealCards() {
+            this.uiManager.clearCards();
+            this.dealer.reset();
+
+            // Deal initial cards
+            this.seats.forEach(seat => {
+                if (seat.getCurrentHand().bet > 0) {
+                    seat.getCurrentHand().addCard(this.deck.drawCard());
+                    seat.getCurrentHand().addCard(this.deck.drawCard());
+                }
+            });
+
+            this.dealer.addCard(this.deck.drawCard()); // Face up
+            this.dealer.addCard(this.deck.drawCard()); // Face down
+
+            this.renderInitialCards();
+            this.startPlayerTurns();
+        }
+
+        renderInitialCards() {
+            // Render dealer cards (first face up, second face down)
+            this.uiManager.renderCard(this.uiManager.elements.dealerCards, this.dealer.hand.cards[0]);
+            this.uiManager.renderCard(this.uiManager.elements.dealerCards, this.dealer.hand.cards[1], true);
+
+            // Render player cards
+            this.seats.forEach((seat, index) => {
+                if (seat.getCurrentHand().bet > 0) {
+                    const handContainer = document.createElement('div');
+                    handContainer.className = 'player-area';
+                    handContainer.dataset.seatId = index;
+                    handContainer.dataset.handIndex = 0;
+                    
+                    seat.getCurrentHand().cards.forEach(card => {
+                        this.uiManager.renderCard(handContainer, card);
+                    });
+                    
+                    this.uiManager.elements.playerHands.appendChild(handContainer);
+                }
+            });
+        }
+
+        startPlayerTurns() {
+            this.gameState = 'player-turn';
+            this.currentSeatIndex = this.seats.findIndex(seat => seat.getCurrentHand().bet > 0);
+            
+            if (this.currentSeatIndex !== -1) {
+                this.activateCurrentSeat();
+            } else {
+                this.startDealerTurn();
+            }
+        }
+
+        activateCurrentSeat() {
+            const currentSeat = this.seats[this.currentSeatIndex];
+            const currentHand = currentSeat.getCurrentHand();
+            
+            // Enable appropriate actions
+            const availableActions = ['stand', 'hit'];
+            if (currentHand.canDouble()) availableActions.push('double');
+            if (currentHand.canSplit()) availableActions.push('split');
+            
+            this.uiManager.enableActions(availableActions);
+        }
+
+        playerHit() {
+            const currentSeat = this.seats[this.currentSeatIndex];
+            const currentHand = currentSeat.getCurrentHand();
+            
+            //replacing with function
+            //currentHand.addCard(this.deck.drawCard());
+            //this.renderPlayerCard(currentSeat, currentHand.cards[currentHand.cards.length - 1]);
+            
+            this.playerHandGetCard(currentSeat, currentHand);
+
+            if (currentHand.isBust()) {
+                currentHand.isFinished = true;
+                this.nextPlayerAction();
+            }
+        }
+
+        playerHandGetCard(currentseat, currenthand){
+            currenthand.addCard(this.deck.drawCard());
+            this.renderPlayerCard(currentseat, currentHand.cards[currentHand.cards.length-1]);
+        }
+
+        playerStand() {
+            const currentSeat = this.seats[this.currentSeatIndex];
+            currentSeat.getCurrentHand().isFinished = true;
+            this.nextPlayerAction();
+        }
+
+        playerDouble() {
+            if (this.betManager.doubleBet(this.seats[this.currentSeatIndex])) {
+                const currentSeat = this.seats[this.currentSeatIndex];
+                const currentHand = currentSeat.getCurrentHand();
+                
+                currentHand.addCard(this.deck.drawCard());
+                this.renderPlayerCard(currentSeat, currentHand.cards[currentHand.cards.length - 1]);
+                currentHand.isFinished = true;
+                
+                this.nextPlayerAction();
+            }
+        }
+
+        playerSplit() {
+            if (this.betManager.splitHand(this.seats[this.currentSeatIndex])) {
+                // After split, player continues with first hand
+                this.activateCurrentSeat();
+            }
+        }
+
+        renderPlayerCard(seat, card) {
+            const handElement = this.uiManager.elements.playerHands.querySelector(
+                `[data-seat-id="${seat.id}"][data-hand-index="${seat.currentHandIndex}"]`
+            );
+            if (handElement) {
+                this.uiManager.renderCard(handElement, card);
+            }
+        }
+
+        nextPlayerAction() {
+            const currentSeat = this.seats[this.currentSeatIndex];
+            
+            if (currentSeat.nextHand()) {
+                // Move to next hand in same seat
+                this.activateCurrentSeat();
+            } else {
+                // Move to next seat with active hands
+                this.currentSeatIndex = this.seats.findIndex((seat, index) => 
+                    index > this.currentSeatIndex && 
+                    seat.hands.some(hand => hand.bet > 0 && !hand.isFinished)
+                );
+                
+                if (this.currentSeatIndex !== -1) {
+                    this.activateCurrentSeat();
+                } else {
+                    this.startDealerTurn();
+                }
+            }
+        }
+
+        startDealerTurn() {
+            this.gameState = 'dealer-turn';
+            this.uiManager.enableActions([]);
+            
+            // Reveal dealer's face-down card
+            this.uiManager.elements.dealerCards.innerHTML = '';
+            this.dealer.hand.cards.forEach(card => {
+                this.uiManager.renderCard(this.uiManager.elements.dealerCards, card);
+            });
+            
+            // Dealer draws until 17 or higher
+            while (this.dealer.shouldHit()) {
+                this.dealer.addCard(this.deck.drawCard());
+                this.uiManager.renderCard(this.uiManager.elements.dealerCards, this.dealer.hand.cards[this.dealer.hand.cards.length - 1]);
+            }
+            
+            this.resolveGame();
+        }
+
+        resolveGame() {
+            this.gameState = 'resolving';
+            const dealerValue = this.dealer.getValue();
+            const dealerBust = this.dealer.isBust();
+            
+            this.seats.forEach(seat => {
+                seat.hands.forEach(hand => {
+                    if (hand.bet > 0) {
+                        const playerValue = hand.getValue();
+                        let outcome = '';
+                        
+                        if (hand.isBlackjack() && !this.dealer.hasBlackjack()) {
+                            // Blackjack pays 3:2
+                            const winnings = hand.bet * 2.5;
+                            this.betManager.player.win(winnings);
+                            outcome = `Blackjack! +$${winnings}`;
+                        } else if (dealerBust || playerValue > dealerValue) {
+                            // Win
+                            const winnings = hand.bet * 2;
+                            this.betManager.player.win(winnings);
+                            outcome = `Win! +$${hand.bet}`;
+                        } else if (playerValue === dealerValue) {
+                            // Push
+                            this.betManager.player.win(hand.bet);
+                            outcome = 'Push';
+                        } else {
+                            // Loss
+                            outcome = 'Lose';
+                        }
+                        
+                        // Show outcome for each hand
+                        console.log(`Seat ${seat.id} Hand: ${outcome}`);
+                    }
+                });
+            });
+            
+            this.uiManager.updateBalance(this.betManager.player.balance);
+            setTimeout(() => this.resetRound(), 3000);
+        }
+
+        resetRound() {
+            this.gameState = 'betting';
+            this.seats.forEach(seat => seat.reset());
+            this.uiManager.clearCards();
+            this.initializeUI();
+            
+            if (this.deck.shouldReshuffle()) {
+                this.uiManager.showMessage('Reshuffling', 'The deck is being reshuffled', false);
+                setTimeout(() => {
+                    this.deck.shuffle();
+                    this.uiManager.hideMessage();
+                }, 1500);
+            }
+        }
+    };
+
+    // Initialize game when DOM is loaded
+    document.addEventListener('DOMContentLoaded', () => {
+        new Game();
+    });
+
+    global.BetManager = BetManager;
+    global.Game = Game;
+})(window);
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
